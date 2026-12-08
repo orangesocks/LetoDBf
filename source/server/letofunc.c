@@ -18962,8 +18962,18 @@ HB_BOOL leto_ParseCommand( PUSERSTRU pUStru )
             return HB_FALSE;
          else if( ! leto_SelectArea( pUStru, ulAreaID ) )
          {
-            pUStru->bCloseConnection = HB_TRUE;
-            return HB_FALSE;
+            /* FIX: un comando riferito a un'area che il server non ha piu' non
+             * deve chiudere la connessione. Succede normalmente con il clear
+             * filter che il client invia durante la chiusura della tabella,
+             * quando l'area e' gia' stata rilasciata: chiudendo la sessione il
+             * client resta convinto di essere connesso e ogni comando successivo
+             * fallisce. Si risponde un errore e si resta in ascolto. */
+            leto_wUsLog( pUStru, -1, "WARNING leto_ParseCommand() area %lu inesistente (comando %c)",
+                         ulAreaID, *pUStru->pBuffer );
+            pUStru->pBuffer[ 0 ] = '-';
+            pUStru->pBuffer[ 1 ] = '\0';
+            pUStru->ulBytesSend = 1;
+            return HB_TRUE;
          }
 
          ( *s_cmdSet[ iCmd ] )( pUStru, ptrPar );

@@ -5344,13 +5344,18 @@ HB_ERRCODE LetoDbClearFilter( LETOTABLE * pTable )
 
    pTable->ptrBuf = NULL;
    ulLen = eprintf( szData, "%c;%lu;X;", LETOCMD_filt, pTable->hTable );
-   if( ! leto_SendRecv2( pConnection, szData, ulLen, 1026 ) )
-   {
-      pConnection->iError = 1026;
-      return 1;
-   }
+   /* Best effort: il clear del filtro non deve inquinare la sessione.
+    * In modalita' dual-socket leto_SendRecv2 raccoglie gli errori ritardati
+    * (canale di errore) e lascerebbe pConnection->iError impostato: il
+    * comando successivo, tipicamente il close della tabella, fallirebbe e
+    * l'alias resterebbe occupato ("Alias already in use" alla riapertura).
+    * Un clear fallito significa solo che il server ha gia' rilasciato
+    * l'area: non c'e' nulla da segnalare. */
+   leto_SendRecv2( pConnection, szData, ulLen, 1026 );
+   pConnection->iError = 0;
 
    return 0;
+
 }
 
 HB_ERRCODE LetoDbSetFilter( LETOTABLE * pTable, const char * szFilter, HB_BOOL fForceOpt )

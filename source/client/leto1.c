@@ -465,6 +465,7 @@ static HB_ERRCODE letoGoBottom( LETOAREAP pArea )
 
    HB_TRACE( HB_TR_DEBUG, ( "letoGoBottom(%p)", pArea ) );
 
+
    pArea->lpdbPendingRel = NULL;
    if( pTable->uiUpdated )
       leto_PutRec( pArea );
@@ -2074,6 +2075,15 @@ static HB_ERRCODE letoClose( LETOAREAP pArea )
       if( pConnection->fTransActive )
          return HB_FAILURE;
 
+      /* FIX: lo stato del filtro va azzerato PRIMA di chiudere la tabella.
+       * Harbour invoca ClearFilter anche durante la chiusura: se i flag
+       * fFilter/fOptimized sono ancora attivi, il client manda al server un
+       * clear filter per un'area che ha appena rilasciato; l'errore che ne
+       * segue fa fallire la chiusura, l'alias resta occupato e la successiva
+       * apertura della stessa tabella termina con "Alias already in use". */
+      pArea->area.dbfi.fFilter = HB_FALSE;
+      pArea->area.dbfi.fOptimized = HB_FALSE;
+
       pArea->lpdbPendingRel = NULL;
       if( pTable->uiUpdated )
          leto_PutRec( pArea );
@@ -2085,6 +2095,13 @@ static HB_ERRCODE letoClose( LETOAREAP pArea )
       }
       SUPER_CLOSE( ( AREAP ) pArea );
       pArea->pTable = NULL;
+      /* FIX: lo stato del filtro sopravvive alla chiusura. Harbour riusa la
+       * stessa area per l'apertura successiva: se fFilter/fOptimized restano
+       * attivi, la nuova apertura invia al server un clear filter per un'area
+       * che il server non ha ancora registrato e il server chiude la
+       * connessione (ERROR leto_ParseCommand). */
+      pArea->area.dbfi.fFilter = HB_FALSE;
+      pArea->area.dbfi.fOptimized = HB_FALSE;
    }
 
    if( pArea->szDataFileName )
@@ -4995,8 +5012,13 @@ static HB_ERRCODE letoClearFilter( LETOAREAP pArea )
       pTable->ptrBuf = NULL;
       if( pArea->area.dbfi.fFilter && pArea->area.dbfi.fOptimized )  /* else no filter at server */
       {
-         if( LetoDbClearFilter( pTable ) )
-            return HB_FAILURE;
+         /* FIX: non uscire se il clear sul server fallisce. Harbour chiama
+          * ClearFilter anche su un'area gia' chiusa: l'errore resta in
+          * pConnection->iError, ma lo stato locale va comunque azzerato,
+          * altrimenti i flag restano attivi e la prossima apertura rimanda
+          * il comando. */
+         if( ! LetoDbClearFilter( pTable ) )
+         {
 #if ! defined(  __XHARBOUR__ )
          if( pTable->pFilterVar )
          {
@@ -5007,6 +5029,7 @@ static HB_ERRCODE letoClearFilter( LETOAREAP pArea )
             pTable->pFilterVar = NULL;
          }
 #endif
+         }
       }
    }
 
@@ -6810,11 +6833,17 @@ HB_FUNC( LETO_DBEVAL )
    HB_TRACE( HB_TR_DEBUG, ( "LETO_DBEVAL(%s, %s, %s, %ld, %ld, %d, %d, %d)",  szBlk, szFor, szWhile,
                             lNext, lRecNo, fRest ? 1 : 0, ( int ) fResultAsArr, ( int ) fNeedLock ) );
 
-   if( ! HB_IS_BLOCK( pBlock ) )
+   /* FIX: hb_param() restituisce NULL quando il parametro non c'e' o non e'
+    * del tipo richiesto, e HB_IS_BLOCK() dereferenzia l'item: senza il
+    * controllo su NULL la funzione andava in ACCESS_VIOLATION ogni volta
+    * che il primo parametro era una stringa (codeblock letterale, cioe'
+    * l'uso documentato per l'esecuzione sul server) o che FOR/WHILE non
+    * erano passati. Vale per tutte le chiamate. */
+   if( pBlock && ! HB_IS_BLOCK( pBlock ) )
       pBlock = NULL;
-   if( ! HB_IS_BLOCK( pFor ) )
+   if( pFor && ! HB_IS_BLOCK( pFor ) )
       pFor = NULL;
-   if( ! HB_IS_BLOCK( pWhile ) )
+   if( pWhile && ! HB_IS_BLOCK( pWhile ) )
       pWhile = NULL;
    if( szBlk && ! *szBlk )
       szBlk = NULL;

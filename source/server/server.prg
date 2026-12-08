@@ -126,6 +126,12 @@ REQUEST hb_idleSleep, hb_milliSeconds
 
 REQUEST dbGoTop, dbGoBottom, dbSkip, dbGoto, dbSeek, dbEval, dbInfo, dbStruct
 REQUEST dbAppend, dbDelete, dbRecall, dbCommit, dbFilter, dbSetFilter
+/* funzioni RDD per le UDF caricate a runtime (letoudf.hrb): senza questi
+ * REQUEST il simbolo non viene linkato e il caricamento del modulo HRB
+ * fallisce con "Unknown or unregistered function symbol". Servono a una
+ * funzione lato server che apre tabelle e le scorre da sola. */
+REQUEST dbUseArea, dbCloseArea, dbRLock, dbRUnLock, dbUnlock
+REQUEST dbSetOrder, OrdListAdd, LastRec, RecNo, RecCount
 #ifndef __HARBOUR30__
    REQUEST hb_dbGetFilter, HB_WILDMATCHI, hb_RegexHas, hb_RegexLike
 #endif
