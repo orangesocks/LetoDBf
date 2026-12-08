@@ -2,7 +2,7 @@
 -env:__LZ4=yes
 -env:__PMURHASH=yes
 
--olib/rddleto
+-olib/${hb_plat}/${hb_comp}/rddleto
 
 # static lib
 -hblib
@@ -73,7 +73,7 @@ source/common/common_c.c
 -instfile=tests:tests/*.*
 
 # static library & dynamic library on *nix
-{hblib}-instpath=${hb_lib}/
+{hblib}-instpath=${hb_lib}
 # dynamic library on non-*nix
 {(hbdyn|hbdynvm)&!unix}-instpath=${hb_bin}/
 {(hbdyn|hbdynvm)&unix}-instpath=${hb_lib}/
