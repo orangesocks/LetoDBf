@@ -31,3 +31,11 @@
 # Debug files
 *.dSYM/
 *.su
+
+# hbmk2 build cache and generated extern lists
+**.hbmk
+**.hbx
+
+# build output of the client library (the *.a and *.lib rules above already
+# cover the files, this covers the whole folder and any other artifact type)
+/lib/
